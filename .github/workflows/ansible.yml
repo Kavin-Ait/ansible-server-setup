@@ -13,19 +13,24 @@ jobs:
       - name: Deploy using Ansible Controller
         env:
           CONTROLLER_HOST: ${{ secrets.CONTROLLER_HOST }}
-          CONTROLLER_SSH_KEY: ${{ secrets.CONTROLLER_SSH_KEY }}
-        run: |
-          echo "$CONTROLLER_SSH_KEY" > controller_key
-          chmod 600 controller_key
+          CONTROLLER_USER: ${{ secrets.CONTROLLER_USER }}
+          CONTROLLER_PASSWORD: ${{ secrets.CONTROLLER_PASSWORD }}
+          VAULT_PASSWORD: ${{ secrets.ANSIBLE_VAULT_PASSWORD }}
 
-          ssh -o StrictHostKeyChecking=no \
-            -i controller_key \
-            ubuntu@$CONTROLLER_HOST << 'EOF'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y sshpass
+
+          sshpass -p "$CONTROLLER_PASSWORD" ssh \
+            -o StrictHostKeyChecking=no \
+            "$CONTROLLER_USER@$CONTROLLER_HOST" << EOF
 
             cd ~/ansible-server-setup
             git pull origin main
-            ansible-playbook -i inventory playbook.yml
+
+            echo "$VAULT_PASSWORD" | ansible-playbook \
+              -i inventory \
+              playbook.yml \
+              --ask-vault-pass
 
           EOF
-
-          rm -f controller_key
